@@ -307,6 +307,12 @@
     "action_group_disabled": {
       "message": "Gib diese Aktionsgruppe zuerst in den Integrationsoptionen des gewaehlten Servers frei."
     },
+    "area_redaction_disabled": {
+      "message": "Die Bereichsschwärzung ist vorübergehend deaktiviert. Verdeckter Text kann lesbar bleiben. Es wurde keine Datei hochgeladen."
+    },
+    "no_tables_found": {
+      "message": "Stirling PDF hat in der Auswahl keine Tabelle gefunden. Es wurde keine Datei geschrieben."
+    },
     "remote_host_not_allowed": {
       "message": "Gib eine HTTP(S)-URL ohne eingebettete Zugangsdaten an und erlaube ihren Hostnamen in den Optionen dieses Servers."
     },
@@ -3624,7 +3630,7 @@
     },
     "redact": {
       "name": "Bereiche schwärzen",
-      "description": "Angegebene Bereiche/Seiten schwärzen. Der Server muss das Werkzeug unterstuetzen. Die Aktionsgruppe sensitive muss fuer diesen Server freigegeben sein.",
+      "description": "Vorübergehend deaktiviert: Verdeckter Text kann lesbar bleiben.",
       "fields": {
         "config_entry_id": {
           "name": "Server",

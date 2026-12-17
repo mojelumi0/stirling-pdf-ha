@@ -4,11 +4,12 @@
   "categories": ["productivity_information.documents_photos"],
   "codeowners": ["@mojelumi0"],
   "config_flow": true,
+  "connectivity": ["network"],
   "documentation": "https://github.com/mojelumi0/stirling-pdf-ha",
   "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/mojelumi0/stirling-pdf-ha/issues",
   "requirements": [],
   "single_config_entry": false,
-  "version": "0.4.0-alpha.2"
+  "version": "0.4.0-alpha.3"
 }

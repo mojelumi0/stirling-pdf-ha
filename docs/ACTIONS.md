@@ -4,6 +4,26 @@ For merge, split, OCR, compression and page extraction, see the
 [README](../README.md#available-actions). The additional actions below depend
 on the server version, enabled tools, installed dependencies and permissions.
 
+> [!WARNING]
+> `stirling_pdf.redact` is temporarily blocked on every server, including
+> servers with sensitive actions enabled. Covered text may remain extractable
+> ([upstream issue #9316](https://github.com/Stirling-Tools/Stirling-PDF/issues/9316)).
+> Existing calls fail before file access or upload. Do not rely on a visual
+> check alone to decide whether a document is safe to share.
+
+### Stirling PDF 3.6
+
+For `pdf_to_csv`, choose `.csv` to combine all tables into one file. On
+recognized 3.6.0+ servers the integration requests this explicitly. Choose
+`.zip` for separate files only if you expect multiple tables: Stirling returns
+a plain CSV for one table, and the integration rejects mismatched extensions.
+If Stirling returns no tables (HTTP 204) for CSV or XLSX, the action fails
+without writing a file or counting a job. Run OCR first on scanned pages.
+
+For `cert_sign`, check the certificate alias: starting with 3.6.0, an unknown
+alias fails instead of selecting the first key. The `pdf_to_pdfa` action still
+uses the same API even though the tool moved in Stirling's web interface.
+
 ### Version-restricted contracts
 
 `replace_text` uses the legacy `/api/v1/general/edit-text` API, removed upstream
@@ -185,7 +205,7 @@ resources or server-side backends. Review the server's own network controls.
 | `stirling_pdf.add_password` | sensitive | .pdf | .pdf | `/api/v1/security/add-password` |
 | `stirling_pdf.remove_password` | sensitive | .pdf | .pdf | `/api/v1/security/remove-password` |
 | `stirling_pdf.auto_redact` | sensitive | .pdf | .pdf | `/api/v1/security/auto-redact` |
-| `stirling_pdf.redact` | sensitive | .pdf | .pdf | `/api/v1/security/redact` |
+| `stirling_pdf.redact` | sensitive (blocked) | .pdf | .pdf | `/api/v1/security/redact` |
 | `stirling_pdf.redact_execute` | sensitive | .pdf | .pdf | `/api/v1/security/redact-execute` |
 | `stirling_pdf.cert_sign` | sensitive | .pdf | .pdf | `/api/v1/security/cert-sign` |
 | `stirling_pdf.timestamp` | external | .pdf | .pdf | `/api/v1/security/timestamp-pdf` |
@@ -216,6 +236,8 @@ execute JavaScript extracted from a PDF.
 - [Official Stirling PDF 3.2.2 source](https://github.com/Stirling-Tools/Stirling-PDF/tree/684608d143779bf3a8ffc67639f077a1202c62ff)
 - [Stirling PDF API specification](https://api.stirling.com/v1/api-docs)
 - [Stirling PDF 3.3.0 release notes](https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.3.0)
+- [Stirling PDF 3.6.0 release notes](https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.0)
+- [Stirling PDF 3.6.1 CSV request](https://github.com/Stirling-Tools/Stirling-PDF/blob/v3.6.1/app/core/src/main/java/stirling/software/SPDF/model/api/converters/PdfToCsvRequest.java)
 
 The static catalog combines the official specification with source checks. It is
 not downloaded or trusted dynamically at runtime. A 404 or a missing dependency

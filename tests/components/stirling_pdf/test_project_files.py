@@ -49,6 +49,7 @@ def test_manifest_is_loadable_as_custom_integration() -> None:
     assert manifest["domain"] == "stirling_pdf"
     assert manifest["categories"] == ["productivity_information.documents_photos"]
     assert manifest["config_flow"] is True
+    assert manifest["connectivity"] == ["network"]
     assert manifest["single_config_entry"] is False
     assert manifest["requirements"] == []
     assert manifest["codeowners"] == ["@mojelumi0"]
@@ -114,6 +115,25 @@ def test_catalog_public_fields_are_unique_and_match_service_schemas() -> None:
         assert not (reserved & set(public_names)), name
         schema_keys = {key.schema for key in tool_schema(operation).schema}
         assert schema_keys == set(services[name]["fields"]), name
+
+
+def test_marketplace_keeps_setup_and_safety_guidance_visible() -> None:
+    readme = (ROOT / "README.md").read_text("utf-8")
+    visible = re.sub(
+        r"<!-- ha-marketplace:exclude-start -->.*?<!-- ha-marketplace:exclude-end -->",
+        "",
+        readme,
+        flags=re.DOTALL,
+    )
+    assert "ha-marketplace:" not in visible
+    assert "## Installation" in readme and "## Installation" not in visible
+    assert "img.shields.io" not in visible
+    for text in (
+        "## Connect to your server",
+        "## Available actions",
+        "stirling_pdf.redact",
+    ):
+        assert text in visible
 
 
 def test_hacs_manifest_is_valid() -> None:
@@ -214,13 +234,14 @@ def test_automatic_ha_matrix_keeps_dependency_and_coverage_checks() -> None:
     assert job["strategy"]["matrix"]["include"] == [
         {"homeassistant": "2026.9.0", "requirements": "requirements-dev-min.txt"},
         {"homeassistant": "2026.10.2", "requirements": "requirements-dev-2026-10.txt"},
-        {"homeassistant": "2026.11.2", "requirements": "requirements-dev.txt"},
+        {"homeassistant": "2026.11.2", "requirements": "requirements-dev-2026-11.txt"},
+        {"homeassistant": "2026.12.2", "requirements": "requirements-dev.txt"},
     ]
     for row in job["strategy"]["matrix"]["include"]:
         requirements = (ROOT / row["requirements"]).read_text("utf-8")
         assert "-r requirements-dev-common.txt" in requirements
-        if row["homeassistant"] == "2026.11.2":
-            assert "pytest-homeassistant==2026.11.2" in requirements
+        if row["homeassistant"] in {"2026.11.2", "2026.12.2"}:
+            assert f"pytest-homeassistant=={row['homeassistant']}" in requirements
             assert "pytest-homeassistant-custom-component" not in requirements
         else:
             assert "pytest-homeassistant-custom-component==" in requirements
@@ -245,7 +266,7 @@ def test_server_matrix_pins_all_versions_and_login_modes() -> None:
     workflow = yaml.safe_load((WORKFLOWS / "server-tests.yml").read_text("utf-8"))
     job = workflow["jobs"]["server"]
     matrix = job["strategy"]["matrix"]
-    assert matrix["version"] == ["3.2.0", "3.3.0", "3.4.0", "3.5.0"]
+    assert matrix["version"] == ["3.2.2", "3.3.0", "3.4.0", "3.5.0", "3.6.1"]
     assert matrix["login"] == ["true", "false"]
     images = {row["version"]: row["image"] for row in matrix["include"]}
     assert set(images) == set(matrix["version"])
@@ -256,8 +277,11 @@ def test_server_matrix_pins_all_versions_and_login_modes() -> None:
             + r"@sha256:[a-f0-9]{64}",
             image,
         )
-    assert images["3.2.0"].endswith(
-        "10164ffe04961b02ebc9fa4da12064eeacb8d3bc3e09ceb059f78ce7aaa83207"
+    assert images["3.2.2"].endswith(
+        "c6872dd056b0046a14c5de1e9970283e7f1e1ff685bb08090c6b37a231127d31"
+    )
+    assert images["3.6.1"].endswith(
+        "50d14668b3354152f5f8ed50be3daef98225cf6266a9531c131f15f580281055"
     )
     assert job["services"]["stirling"]["image"] == "${{ matrix.image }}"
     assert images["3.4.0"].endswith(

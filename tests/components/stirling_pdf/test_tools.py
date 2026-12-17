@@ -73,7 +73,96 @@ def _result(suffix):
     }.get(suffix, b"Text result\n")
 
 
-@pytest.mark.parametrize("name", OPERATIONS)
+@pytest.mark.parametrize("version", ["2.14.3", "3.5.0", "3.6.1", None])
+@pytest.mark.parametrize("convert", [None, False, True])
+async def test_area_redaction_stops_before_io_even_with_opt_in(
+    hass: HomeAssistant, version, convert
+) -> None:
+    coordinator = _coordinator({"enable_sensitive_actions": True})
+    coordinator.data = {"version": version}
+    payload = {
+        "file_path": "/input.pdf",
+        "output_path": "/existing.pdf",
+        "overwrite": True,
+        "redactions": [{"page": 1, "x": 0, "y": 0, "width": 100, "height": 50}],
+    }
+    if convert is not None:
+        payload["convert_pdf_to_image"] = convert
+    validate = MagicMock()
+    write = AsyncMock()
+    with (
+        patch("custom_components.stirling_pdf.tools._read_file") as read,
+        pytest.raises(ServiceValidationError) as error,
+    ):
+        await async_handle_tool(
+            _call(hass, "redact", payload), coordinator, validate, write
+        )
+    assert error.value.translation_key == "area_redaction_disabled"
+    validate.assert_not_called()
+    read.assert_not_called()
+    coordinator.client.async_process.assert_not_called()
+    write.assert_not_called()
+    coordinator.record_operation.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("version", "suffix", "expected"),
+    [
+        ("3.5.0", ".csv", {}),
+        (None, ".csv", {}),
+        ("3.6.0", ".csv", {"singleFile": True}),
+        ("3.6.1", ".CSV", {"singleFile": True}),
+        ("3.6.1", ".zip", {}),
+    ],
+)
+async def test_csv_output_mode(hass: HomeAssistant, version, suffix, expected) -> None:
+    coordinator = _coordinator()
+    coordinator.data = {"version": version}
+    coordinator.client.async_process.return_value = (200, _result(suffix.lower()))
+    data = {"file_path": "/input.pdf", "output_path": "/output" + suffix}
+    with patch(
+        "custom_components.stirling_pdf.tools._read_file",
+        return_value=("input.pdf", b"%PDF-test"),
+    ):
+        await async_handle_tool(
+            _call(hass, "pdf_to_csv", data), coordinator, MagicMock(), AsyncMock()
+        )
+    assert coordinator.client.async_process.await_args.args[2] == {
+        "pageNumbers": "all",
+        **expected,
+    }
+    coordinator.record_operation.assert_called_once_with("pdf_to_csv")
+
+
+@pytest.mark.parametrize("name", ["pdf_to_csv", "pdf_to_xlsx"])
+async def test_no_tables_preserves_existing_output_and_statistics(
+    hass: HomeAssistant, name
+) -> None:
+    coordinator = _coordinator()
+    coordinator.data = {"version": "3.6.1"}
+    coordinator.client.async_process.return_value = (204, b"")
+    write = AsyncMock()
+    data = {
+        "file_path": "/input.pdf",
+        "output_path": "/existing" + OPERATIONS[name]["suffixes"][0],
+        "overwrite": True,
+    }
+    with (
+        patch(
+            "custom_components.stirling_pdf.tools._read_file",
+            return_value=("input.pdf", b"%PDF-test"),
+        ),
+        pytest.raises(ServiceValidationError) as error,
+    ):
+        await async_handle_tool(
+            _call(hass, name, data), coordinator, MagicMock(), write
+        )
+    assert error.value.translation_key == "no_tables_found"
+    write.assert_not_called()
+    coordinator.record_operation.assert_not_called()
+
+
+@pytest.mark.parametrize("name", [name for name in OPERATIONS if name != "redact"])
 async def test_each_contract_can_be_validated_and_executed(
     hass: HomeAssistant, tmp_path: Path, name: str
 ) -> None:

@@ -391,6 +391,12 @@ async def async_handle_tool(
 ) -> ServiceResponse | None:
     """Run a reviewed tool for exactly one selected config entry."""
     operation = OPERATIONS[call.service]
+    # Keep existing automations discoverable, but never upload to the affected
+    # area-redaction endpoint until a verified fix is available (upstream #9316).
+    if call.service == "redact":
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="area_redaction_disabled"
+        )
     entry = coordinator.config_entry
     assert entry is not None
     option = _GROUP_OPTIONS.get(operation["group"])
@@ -493,6 +499,10 @@ async def async_handle_tool(
                             translation_domain=DOMAIN, translation_key="input_too_large"
                         )
                 data[name] = value
+        if call.service == "pdf_to_csv" and suffix == ".csv":
+            release = server_release(coordinator.data)
+            if release is not None and release >= (3, 6, 0):
+                data["singleFile"] = True
         status, result = await coordinator.client.async_process(
             operation["endpoint"],
             files,
@@ -500,6 +510,10 @@ async def async_handle_tool(
             extra_files,
             operation["primary"],
         )
+        if status == 204 and call.service in {"pdf_to_csv", "pdf_to_xlsx"}:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="no_tables_found"
+            )
         response: ServiceResponse = {
             "operation": call.service,
             "config_entry_id": entry.entry_id,

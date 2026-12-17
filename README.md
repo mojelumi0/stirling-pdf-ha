@@ -4,7 +4,11 @@ Use your self-hosted [Stirling PDF](https://www.stirlingpdf.com/) server from Ho
 Assistant. Merge scans, extract pages, run OCR or compress a file as part of an
 automation.
 
+<!-- ha-marketplace:exclude-start -->
+
 [![Install with Marketplace or HACS](https://img.shields.io/badge/Marketplace%20%2F%20HACS-Custom-41BDF5.svg?logo=home-assistant)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mojelumi0&repository=stirling-pdf-ha&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
 
 This is a custom integration for Home Assistant **2026.9.0 or newer**. You need
 a Stirling PDF server that Home Assistant can reach.
@@ -12,6 +16,13 @@ a Stirling PDF server that Home Assistant can reach.
 > **Trying the 0.4.0 alpha?** Back up Home Assistant and use copies of your PDFs.
 > Stay on a regular release for everyday use. Do not downgrade a setup with
 > multiple server entries to 0.3.x, which only supports one.
+
+> [!WARNING]
+> `stirling_pdf.redact` is temporarily disabled. Text behind black boxes can
+> still be copied in some PDFs. Check any files you previously shared using
+> this action. See [Stirling PDF #9316](https://github.com/Stirling-Tools/Stirling-PDF/issues/9316).
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
@@ -40,6 +51,8 @@ Download the intended release from
 [GitHub Releases](https://github.com/mojelumi0/stirling-pdf-ha/releases), copy
 `custom_components/stirling_pdf` to `/config/custom_components/stirling_pdf`,
 and restart Home Assistant.
+
+<!-- ha-marketplace:exclude-end -->
 
 Use the store's pre-release option only if you want to test an alpha.
 [Marketplace update and pre-release instructions](https://www.home-assistant.io/integrations/marketplace/#keeping-installations-up-to-date)

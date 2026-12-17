@@ -26,6 +26,8 @@ jobs:
           - homeassistant: "2026.10.2"
             requirements: requirements-dev-2026-10.txt
           - homeassistant: "2026.11.2"
+            requirements: requirements-dev-2026-11.txt
+          - homeassistant: "2026.12.2"
             requirements: requirements-dev.txt
     steps:
       - name: Checkout repository

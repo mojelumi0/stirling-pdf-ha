@@ -307,6 +307,12 @@
     "action_group_disabled": {
       "message": "Enable this action group in the selected server's integration options first."
     },
+    "area_redaction_disabled": {
+      "message": "Area redaction is temporarily disabled because covered text can remain readable. No file was uploaded."
+    },
+    "no_tables_found": {
+      "message": "Stirling PDF found no tables in the selected pages. No file was written."
+    },
     "remote_host_not_allowed": {
       "message": "Provide an HTTP(S) URL without embedded credentials and explicitly allow its hostname in the selected server's options."
     },
@@ -3624,7 +3630,7 @@
     },
     "redact": {
       "name": "Redact",
-      "description": "Redact. Server support and installed dependencies are required. Requires the per-server sensitive action opt-in.",
+      "description": "Temporarily disabled: covered text can remain readable.",
       "fields": {
         "config_entry_id": {
           "name": "Server",

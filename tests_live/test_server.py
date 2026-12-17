@@ -64,6 +64,94 @@ def _pdf(*markers: str) -> bytes:
     return result.getvalue()
 
 
+def _table_pdf() -> bytes:
+    """Draw a small ruled table with searchable cells and no private data."""
+    writer = PdfWriter(clone_from=io.BytesIO(_pdf("placeholder")))
+    commands = ["0.8 w"]
+    for x in (20, 110, 200, 290):
+        commands.append(f"{x} 100 m {x} 300 l S")
+    for y in range(100, 301, 40):
+        commands.append(f"20 {y} m 290 {y} l S")
+    rows = [
+        ("Item", "Units", "Price"),
+        ("ALPHA", "20", "12"),
+        ("BRAVO", "30", "15"),
+        ("CHARLIE", "40", "18"),
+        ("DELTA", "50", "21"),
+    ]
+    for row, cells in enumerate(rows):
+        for column, cell in enumerate(cells):
+            x, y = 28 + 90 * column, 275 - 40 * row
+            commands.append(f"BT /F1 11 Tf {x} {y} Td ({cell}) Tj ET")
+    stream = DecodedStreamObject()
+    stream.set_data("\n".join(commands).encode("ascii"))
+    writer.pages[0].replace_contents(stream)
+    result = io.BytesIO()
+    writer.write(result)
+    return result.getvalue()
+
+
+def test_table_fixture_contains_searchable_cells() -> None:
+    (text,) = _markers(_table_pdf())
+    assert "ALPHA" in text and "DELTA" in text and "placeholder" not in text
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+async def test_360_table_export(client, expected_server_version, extension) -> None:
+    if not _server_at_least(expected_server_version, (3, 6, 0)):
+        pytest.skip("Table extraction via Office Convert starts with 3.6.0")
+    fields = {"pageNumbers": "all"}
+    if extension == "csv":
+        fields["singleFile"] = True
+    status, content = await client.async_process(
+        f"/api/v1/convert/pdf/{extension}", [("table.pdf", _table_pdf())], fields
+    )
+    assert status == 200
+    if extension == "csv":
+        text = content.decode("utf-8-sig")
+    else:
+        with ZipFile(io.BytesIO(content)) as archive:
+            assert archive.testzip() is None
+            assert "xl/workbook.xml" in archive.namelist()
+            text = " ".join(
+                "".join(ElementTree.fromstring(archive.read(name)).itertext())
+                for name in archive.namelist()
+                if name == "xl/sharedStrings.xml"
+                or (name.startswith("xl/worksheets/sheet") and name.endswith(".xml"))
+            )
+    assert "ALPHA" in text and "DELTA" in text
+
+
+@pytest.mark.parametrize("extension", ["csv", "xlsx"])
+async def test_360_blank_page_has_no_tables(
+    client, expected_server_version, extension
+) -> None:
+    if not _server_at_least(expected_server_version, (3, 6, 0)):
+        pytest.skip("Table extraction via Office Convert starts with 3.6.0")
+    fields = {"pageNumbers": "all"}
+    if extension == "csv":
+        fields["singleFile"] = True
+    status, content = await client.async_process(
+        f"/api/v1/convert/pdf/{extension}", [("blank.pdf", _pdf(""))], fields
+    )
+    assert status == 204
+    assert not content
+
+
+async def test_360_pdfa_route_preserves_page(client, expected_server_version) -> None:
+    if not _server_at_least(expected_server_version, (3, 6, 0)):
+        pytest.skip("Check the API after the 3.6.0 PDF/A tool move")
+    status, content = await client.async_process(
+        "/api/v1/convert/pdf/pdfa",
+        [("archive.pdf", _pdf("ARCHIVE"))],
+        {"outputFormat": "pdfa-2b", "pdfUa": False},
+    )
+    assert status == 200
+    document = PdfReader(io.BytesIO(content))
+    assert len(document.pages) == 1
+    assert document.xmp_metadata is not None
+
+
 def _markers(content: bytes) -> list[str]:
     """Read every page to check content as well as the PDF signature."""
     return [
@@ -88,7 +176,7 @@ def server_url() -> str:
 @pytest.fixture
 def expected_server_version() -> str:
     """Assert the version selected by CI, not a label inferred from a response."""
-    return os.environ.get("STIRLING_PDF_EXPECTED_VERSION", "3.2.0")
+    return os.environ.get("STIRLING_PDF_EXPECTED_VERSION", "3.2.2")
 
 
 @pytest.fixture
@@ -249,6 +337,7 @@ async def test_additional_analysis_page_count(client) -> None:
             {"outputFormat": "eps", "prepress": False},
         ),
     ],
+    ids=["pdf-to-vector", "vector-to-pdf"],
 )
 async def test_340_vector_routes_are_removed(
     client, expected_server_version, endpoint, filename, content, fields
